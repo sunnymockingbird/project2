@@ -1,4 +1,6 @@
+import json
 import logging
+from collections import namedtuple
 from pathlib import Path
 
 import pandas as pd
@@ -13,12 +15,12 @@ logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)
 
 
-def read_file(file_path: str) -> list[dict] | None:
-    """Возвращает содержимое файла XLSX в виде списка"""
+def read_file(file_path: str) -> pd.DataFrame | None:
+    """Возвращает содержимое файла XLSX в виде DataFrame"""
     try:
-        data = pd.read_excel(file_path).to_dict(orient="records")
+        excel_data = pd.read_excel(file_path)
         logger.info(f"Открыт файл {file_path} для чтения")
-        return data
+        return excel_data
     except FileNotFoundError:
         logger.exception(f"Указанный файл {file_path} не найден")
         return None
@@ -31,3 +33,17 @@ def read_file(file_path: str) -> list[dict] | None:
     except ImportError:
         logger.exception("Не установлен openpyxl")
         return None
+
+
+UserSettings = namedtuple("UserSettings", ["currencies", "stocks"])
+
+
+def read_user_settings() -> UserSettings:
+    """Возвращает список валют и акций из настроек пользователя"""
+    path_to_file = BASE_DIR / "user_settings.json"
+    with open(path_to_file, "r", encoding="utf-8") as json_file:
+        data = json.load(json_file)
+        currency_list = data["user_currencies"]
+        stocks_list = data["user_stocks"]
+        user_settings = UserSettings(currency_list, stocks_list)
+        return user_settings
