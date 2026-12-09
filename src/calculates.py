@@ -12,23 +12,28 @@ AMOUNT_O = "Сумма операции"
 AMOUNT_P = "Сумма платежа"
 
 
-def calculate_expenses(data: pd.DataFrame, start_date: date, end_date: date, card: str | None = None) -> float:
-    """Возвращает сумму трат по карте или в общем по клиенту"""
+def filtered_by_period(data: pd.DataFrame, start_date: date, end_date: date) -> pd.DataFrame:
     data = data.copy()
-    if card:
-        data = data.loc[data[CARD_NUM] == card]
     pattern = "%d.%m.%Y %H:%M:%S"
     data[DATE_O] = pd.to_datetime(data[DATE_O], format=pattern)
     data = data.loc[
         (data[DATE_O] >= pd.Timestamp(start_date)) & (data[DATE_O] < pd.Timestamp((end_date + timedelta(days=1))))
     ]
+    return data
+
+
+def calculate_amount(data: pd.DataFrame, card: str | None = None, operation_expense: bool = True) -> float:
+    """Возвращает сумму трат по карте или в общем по клиенту"""
+    if card:
+        data = data.loc[data[CARD_NUM] == card]
     total = 0.0
     for _, row in data.iterrows():
         if row.loc[CUR_P] == "RUB":
-            total += row.loc[AMOUNT_P] if row.loc[AMOUNT_P] < 0 else 0
+            amount = row.loc[AMOUNT_P]
         elif row.loc[CUR_O] == "RUB":
-            total += row.loc[AMOUNT_O] if row.loc[AMOUNT_O] < 0 else 0
+            amount = row.loc[AMOUNT_O]
         else:
-            if row.loc[AMOUNT_P] < 0:
-                total += convert_in_rub(row.loc[AMOUNT_P], row.loc[CUR_P], row.loc[DATE_O])
+            amount = convert_in_rub(row.loc[AMOUNT_P], row.loc[CUR_P], row.loc[DATE_O])
+        if (operation_expense and amount < 0) or (not operation_expense and amount > 0):
+            total += amount
     return abs(round(total, 2))
