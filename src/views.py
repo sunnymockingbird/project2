@@ -1,10 +1,9 @@
-import json
 import time
 from datetime import date, timedelta
 
 import pandas as pd
 
-from src.calculates import calculate_expenses
+from src.calculates import calculate_amount, filtered_by_period
 from src.external_api import convert_in_rub, get_stock_price
 from src.utils import read_user_settings
 
@@ -33,12 +32,13 @@ def greet(current_datetime: str) -> str:
 
 def get_info_for_cards(data: pd.DataFrame, end_date: date) -> list[dict]:
     """Возвращает информацию о картах: последние 4 цифры номера, общие траты по карте, сумму кэшбэка"""
-    cards_list = data[CARD_NUM].dropna().unique()
     start_date = end_date.replace(day=1)
+    filtered_data = filtered_by_period(data, start_date=start_date, end_date=end_date)
+    cards_list = filtered_data[CARD_NUM].dropna().unique()
     cards_info = []
     for card in cards_list:
         card_mask = "".join([el for el in card if el.isdigit()])
-        card_expenses = calculate_expenses(data, start_date, end_date, card)
+        card_expenses = calculate_amount(filtered_data, card)
         cash_back = round(card_expenses / 100, 2)
         card_dict = {"last_digits": card_mask, "total_spent": card_expenses, "cashback": cash_back}
         cards_info.append(card_dict)
@@ -58,9 +58,7 @@ def get_top_transactions(data: pd.DataFrame, end_date: date) -> list[dict]:
     ]
 
     data["abs_amount"] = data[AMOUNT_P].abs()
-    top_indices = data.nlargest(5, "abs_amount").index
-
-    top_transactions = data.loc[top_indices].sort_index()
+    top_transactions = data.nlargest(5, "abs_amount")
 
     return [
         {
@@ -91,22 +89,3 @@ def get_stock_prices() -> list[dict[str, str | float]]:
         price = get_stock_price(stock)
         stocks_info.append({"stock": stock, "price": price})
     return stocks_info
-
-
-def get_main_page(data: pd.DataFrame, current_datetime: str) -> str:
-    """Формирует и возвращает JSON с данными для главной страницы"""
-    greeting = greet(current_datetime)
-    current_date = date.strptime(current_datetime, "%Y-%m-%d %H:%M:%S")
-    info_cards = get_info_for_cards(data, current_date)
-    top_transactions = get_top_transactions(data, current_date)
-    exchange_rates = get_exchange_rates(current_date)
-    stock_prices = get_stock_prices()
-    big_data = {
-        "greeting": greeting,
-        "cards": info_cards,
-        "top_transactions": top_transactions,
-        "currency_rates": exchange_rates,
-        "stock_prices": stock_prices,
-    }
-    big_data_json = json.dumps(big_data, ensure_ascii=False, indent=4)
-    return big_data_json

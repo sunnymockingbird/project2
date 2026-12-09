@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from src import views
+from src.main import get_main_page
 
 
 @pytest.mark.parametrize(
@@ -145,7 +146,7 @@ def test_get_main_page(sample_transactions: pd.DataFrame, current_date: date) ->
         ),
     ):
 
-        result = views.get_main_page(
+        result = get_main_page(
             sample_transactions,
             "2026-11-30 09:00:00",
         )
